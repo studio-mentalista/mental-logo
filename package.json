@@ -41,10 +41,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/studio-mentalista/Mentalista-2D-logo-Editor.git"
+    "url": "git+https://github.com/studio-mentalista/mental-logo.git"
   },
   "bugs": {
-    "url": "https://github.com/studio-mentalista/Mentalista-2D-logo-Editor/issues"
+    "url": "https://github.com/studio-mentalista/mental-logo/issues"
   },
   "homepage": "https://cdn.mentalista.com/logo/"
 }

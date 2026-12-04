@@ -2,7 +2,7 @@
 
 The visual identity of [Mentalista](https://mentalista.com/) uses brain waves to generate itself. The logo is a matrix of fixed points, each one an area of the brain, laid out after the [10-20 system](https://en.wikipedia.org/wiki/10%E2%80%9320_system_(EEG)) — the convention for placing EEG electrodes on the skull. Neural activity shows as connections between the points: a gradient line from one area of the brain to another.
 
-Colours, scale, and the thickness of lines and dots are adjustable in the [editor](https://github.com/studio-mentalista/Mentalista-2D-logo-Editor/tree/master/editor), to generate the logo for whatever the graphic charter needs.
+Colours, scale, and the thickness of lines and dots are adjustable in the [editor](https://github.com/studio-mentalista/mental-logo/tree/master/editor), to generate the logo for whatever the graphic charter needs.
 
 ![The editor](assets/screenshot.png)
 
@@ -95,7 +95,7 @@ Whatever comes through `load()` — a link or a JSON file — is treated as untr
 - **Blend modes** paper.js emulated — `subtract`, `average`, `pin-light`, `negation`, `darker` — now fall back to `normal`.
 - **`dist/libs/paper_0.12.17_esm.min.js`** is gone.
 
-The full list is in the [changelog](https://github.com/studio-mentalista/Mentalista-2D-logo-Editor/blob/master/CHANGELOG.md).
+The full list is in the [changelog](https://github.com/studio-mentalista/mental-logo/blob/master/CHANGELOG.md).
 
 ## Development
 
@@ -107,7 +107,7 @@ npm run typecheck
 npm run screenshot   # regenerate assets/screenshot.png (the image above)
 ```
 
-[`editor/`](https://github.com/studio-mentalista/Mentalista-2D-logo-Editor/tree/master/editor) is the editor and [`example/`](https://github.com/studio-mentalista/Mentalista-2D-logo-Editor/tree/master/example) a minimal embed; both load the local `dist/`, so build first and serve the repo (MAMP, `npx serve`, …). `dist/` is not committed.
+[`editor/`](https://github.com/studio-mentalista/mental-logo/tree/master/editor) is the editor and [`example/`](https://github.com/studio-mentalista/mental-logo/tree/master/example) a minimal embed; both load the local `dist/`, so build first and serve the repo (MAMP, `npx serve`, …). `dist/` is not committed.
 
 ### Publishing to the CDN
 
@@ -124,4 +124,4 @@ npm run screenshot   # regenerate assets/screenshot.png (the image above)
 
 ## License
 
-Copyright (c) Gille de Bast, Mentalista. All rights reserved. See [LICENSE](https://github.com/studio-mentalista/Mentalista-2D-logo-Editor/blob/master/LICENSE).
+Copyright (c) Gille de Bast, Mentalista. All rights reserved. See [LICENSE](https://github.com/studio-mentalista/mental-logo/blob/master/LICENSE).

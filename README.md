@@ -4,7 +4,7 @@ The visual identity of [Mentalista](https://mentalista.com/) uses brain waves to
 
 Colours, scale, and the thickness of lines and dots are adjustable in the [editor](https://github.com/studio-mentalista/Mentalista-2D-logo-Editor/tree/master/editor), to generate the logo for whatever the graphic charter needs.
 
-![The editor](https://raw.githubusercontent.com/studio-mentalista/Mentalista-2D-logo-Editor/master/assets/screenshot.png)
+![The editor](assets/screenshot.png)
 
 ## Usage
 

@@ -23,7 +23,8 @@ export interface SvgScene {
     isGradient: boolean;
 }
 
-const r = (n: number) => Math.round(n * 100) / 100;
+/** Rounded, and never anything but a finite number: values here may come from a shared link. */
+const r = (n: unknown) => { const v = Number(n); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0; };
 
 const escape = (value: string) =>
     value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -68,7 +69,7 @@ export function renderSvg(scene: SvgScene): string {
         }
     }
 
-    const transform = `translate(${r(c.x)} ${r(c.y)}) scale(${scene.scale}) translate(${r(-c.x)} ${r(-c.y)})`;
+    const transform = `translate(${r(c.x)} ${r(c.y)}) scale(${r(scene.scale)}) translate(${r(-c.x)} ${r(-c.y)})`;
     const cap = scene.isRounded ? 'round' : 'square';
 
     return [
@@ -76,7 +77,7 @@ export function renderSvg(scene: SvgScene): string {
         defs.length ? `<defs>${defs.join('')}</defs>` : '',
         scene.backgroundColor ? `<rect width="100%" height="100%" fill="${escape(scene.backgroundColor)}"/>` : '',
         `<g transform="${transform}">`,
-        `<g fill="none" stroke-width="${scene.strokeWidth}" stroke-linecap="${cap}">`,
+        `<g fill="none" stroke-width="${r(scene.strokeWidth)}" stroke-linecap="${cap}">`,
         ...paths,
         `</g>`,
         points.length ? `<g fill="${escape(scene.color)}">${points.join('')}</g>` : '',

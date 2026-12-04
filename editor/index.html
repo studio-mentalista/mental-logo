@@ -18,6 +18,7 @@
 				color          : "#323232",
 				alternateColor : "#121212",
 				backgroundColor: "#000000",
+				urlParam       : "rawData", // open links made by "share" (validated by the library)
 			});
 
 			const pane = new Pane({
@@ -84,6 +85,10 @@
 			// ================================================
 
 			const recordWebm = () => new Promise(resolve => {
+				if (!window.MediaRecorder?.isTypeSupported("video/webm")) {
+					alert("This browser can't record WebM video (try Chrome or Firefox).");
+					return resolve();
+				}
 				const recorder = new MediaRecorder(logo.canvas.captureStream(60), { mimeType: "video/webm" });
 				const chunks = [];
 				recorder.ondataavailable = e => chunks.push(e.data);
@@ -93,7 +98,7 @@
 						download: `mentalista_${Date.now()}.webm`,
 					});
 					link.click();
-					URL.revokeObjectURL(link.href);
+					setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 					resolve();
 				};
 				logo.reset();

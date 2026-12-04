@@ -5,17 +5,17 @@
  *
  * @created      2017-09-16
  * @author       Bastien DIDIER <bastien@mentalista.fr>
- * @copyright    Bastien DIDIER, Mentalista
+ * @copyright    (c) Gille de Bast, Mentalista. All rights reserved. See LICENSE.
  */
 
-import { compositeOperation, type BlendMode } from './blend.js';
+import { BLEND_MODES, compositeOperation, type BlendMode } from './blend.js';
 import {
     cellPosition, connectionCurve, parseShape, shapeHeight, shapeWidth,
     type Cell, type Connection, type Layout, type Shape,
 } from './geometry.js';
 import { renderSvg } from './svg.js';
 
-export { BLEND_MODES, type BlendMode } from './blend.js';
+export { BLEND_MODES, type BlendMode };
 export { parseShape, type Cell, type Connection, type Shape } from './geometry.js';
 
 /** Everything that defines how the logo looks; serialised by `toJSON()`. */
@@ -58,7 +58,11 @@ export interface BackgroundOptions extends Partial<BackgroundSettings> {
     coordinates?: Connection[];
     /** Current dash length; start at `maxDashLength` to skip the drawing animation. Default 0. */
     dash?: number;
-    /** Query parameter holding a `toJSON()` payload to restore, or false to ignore the URL. Default `"rawData"`. */
+    /**
+     * Restore a `toJSON()` payload from this query parameter (e.g. `"rawData"`, which `toURL()`
+     * writes). Off by default: anyone can craft a link, so only enable it on pages meant to
+     * open shared logos, like the editor. The payload is validated either way.
+     */
     urlParam?: string | false;
 }
 
@@ -128,6 +132,7 @@ export class Background implements BackgroundSettings {
     private width_ = 0;
     private height_ = 0;
     private raf = 0;
+    private destroyed = false;
     private readonly observer: ResizeObserver;
 
     constructor(options: BackgroundOptions) {
@@ -146,7 +151,7 @@ export class Background implements BackgroundSettings {
         this.shape = parseShape(this.string);
         this.coordinates = options.coordinates ?? this.randomData();
 
-        const fromUrl = options.urlParam === false ? null : readUrl(options.urlParam ?? 'rawData');
+        const fromUrl = options.urlParam ? readUrl(options.urlParam) : null;
         if (fromUrl) this.load(fromUrl, false);
 
         // The canvas covers the viewport; its pixel buffer follows its CSS size (see resize()).
@@ -200,6 +205,7 @@ export class Background implements BackgroundSettings {
 
     /** Stop animating and detach from the canvas. */
     destroy(): void {
+        this.destroyed = true;
         cancelAnimationFrame(this.raf);
         this.raf = 0;
         this.observer.disconnect();
@@ -263,7 +269,7 @@ export class Background implements BackgroundSettings {
     }
 
     private play(): void {
-        if (this.raf || this.dash > this.maxDashLength) return;
+        if (this.raf || this.destroyed || this.dash > this.maxDashLength) return;
         this.raf = requestAnimationFrame(() => {
             this.raf = 0;
             this.dash += this.animationSpeed;
@@ -417,16 +423,18 @@ export class Background implements BackgroundSettings {
         return { config, coordinates: this.coordinates.map(c => ({ ...c })) };
     }
 
-    /** Restore a `toJSON()` payload. */
+    /**
+     * Restore a `toJSON()` payload. Treated as untrusted (it may come from a link or a file):
+     * every value is type-checked and clamped, and anything invalid is dropped.
+     */
     load(data: BackgroundData, redraw = true): void {
-        const { string, ...config } = data.config ?? {};
-        for (const key of Object.keys(config) as (keyof typeof config)[])
-            if (SETTING_KEYS.includes(key)) (this as any)[key] = config[key];
-        if (string !== undefined) {
-            this.shape = parseShape(string);
-            this.string = string;
+        const { config, coordinates, shape } = sanitize(data);
+        Object.assign(this, config);
+        if (shape) {
+            this.shape = shape;
+            this.string = config.string!;
         }
-        if (Array.isArray(data.coordinates)) this.coordinates = data.coordinates;
+        if (coordinates) this.coordinates = coordinates;
         if (redraw) {
             this.background(this.backgroundColor);
             this.resize();
@@ -503,8 +511,82 @@ export class Background implements BackgroundSettings {
         document.body.appendChild(link);
         link.click();
         link.remove();
-        setTimeout(() => URL.revokeObjectURL(link.href), 0);
+        // Revoking right after click() can cancel the download in some browsers.
+        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
     }
+}
+
+// ========================================================
+// > VALIDATION OF UNTRUSTED PAYLOADS
+// ========================================================
+
+/** Accepted range per numeric setting; out-of-range values are clamped. */
+const NUMBER_RANGES: { [K in keyof BackgroundSettings]?: [number, number] } = {
+    nbBezierMax: [1, 1000],
+    scale: [0.01, 100],
+    pointWidth: [0, 2000],
+    strokeWidth: [0, 2000],
+    smooth: [0, 100],
+    animationSpeed: [0.01, 10000],
+    maxDashLength: [0, 1e6],
+};
+
+const COLOR_KEYS = ['color', 'alternateColor', 'backgroundColor'] as const;
+const MAX_SHAPE_LENGTH = 1000;
+const MAX_CONNECTIONS = 1000;
+const CELL_PATTERN = /^\d{1,3},\d{1,3}$/;
+
+const isColor = (value: unknown): value is string =>
+    typeof value === 'string' && value.length <= 64 &&
+    (typeof CSS === 'undefined' || CSS.supports('color', value));
+
+function sanitize(data: unknown): {
+    config: Partial<BackgroundSettings>;
+    shape: Shape | null;
+    coordinates: Connection[] | null;
+} {
+    const raw = (data && typeof data === 'object' ? data : {}) as Record<string, any>;
+    const input = (raw.config && typeof raw.config === 'object' ? raw.config : {}) as Record<string, unknown>;
+    const config: Record<string, unknown> = {};
+
+    for (const key of SETTING_KEYS) {
+        const value = input[key];
+        if (value === undefined) continue;
+        const expected = typeof DEFAULTS[key];
+
+        if (key === 'string' || key === 'blendMode' || (COLOR_KEYS as readonly string[]).includes(key)) continue;
+        if (expected === 'boolean' && typeof value === 'boolean') config[key] = value;
+        if (expected === 'number' && typeof value === 'number' && Number.isFinite(value)) {
+            const [lo, hi] = NUMBER_RANGES[key] ?? [-Infinity, Infinity];
+            config[key] = Math.min(hi, Math.max(lo, value));
+        }
+    }
+
+    for (const key of COLOR_KEYS)
+        if (isColor(input[key])) config[key] = input[key];
+
+    if (typeof input.blendMode === 'string' && (BLEND_MODES as readonly string[]).includes(input.blendMode))
+        config.blendMode = input.blendMode;
+
+    let shape: Shape | null = null;
+    if (typeof input.string === 'string' && input.string.length <= MAX_SHAPE_LENGTH) {
+        try {
+            shape = parseShape(input.string);
+            if (shape.flat().length) config.string = input.string;
+            else shape = null;
+        } catch { shape = null; }
+    }
+
+    let coordinates: Connection[] | null = null;
+    if (Array.isArray(raw.coordinates)) {
+        coordinates = raw.coordinates
+            .slice(0, MAX_CONNECTIONS)
+            .filter((c: any) => c && typeof c.p1 === 'string' && typeof c.p2 === 'string'
+                && CELL_PATTERN.test(c.p1) && CELL_PATTERN.test(c.p2))
+            .map((c: any): Connection => ({ p1: c.p1, p2: c.p2, orientation: Number(c.orientation) === 1 ? 1 : 0 }));
+    }
+
+    return { config: config as Partial<BackgroundSettings>, shape, coordinates };
 }
 
 function readUrl(param: string): BackgroundData | null {

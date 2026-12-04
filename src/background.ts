@@ -209,9 +209,13 @@ export class Background implements BackgroundSettings {
     // > LAYOUT
     // ========================================================
 
+    /**
+     * Spacing that makes the grid cover the canvas: the larger of "fit the width" and
+     * "fit the height". Switches at the shape's own aspect ratio (4:3 for the default
+     * shape), not when the canvas turns portrait.
+     */
     resizeGap(): { col: number; row: number } {
-        const w = this.width_, h = this.height_;
-        const gap = h > w ? h / this.height() : w / this.width();
+        const gap = Math.max(this.width_ / this.width(), this.height_ / this.height());
         return { col: gap, row: gap };
     }
 

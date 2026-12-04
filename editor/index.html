@@ -4,9 +4,12 @@
 		<meta charset="UTF-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1"/>
 		<title>Mentalista Logo Editor</title>
+		<script type="importmap">
+			{ "imports": { "@Mentalista/pane": "https://cdn.mentalista.com/pane@1.1.0/dist/mental-pane.min.js" } }
+		</script>
 		<script type="module">
 
-			import * as dat from "https://cdn.jsdelivr.net/npm/dat.gui@0.7.9/+esm";
+			import { Pane } from "@Mentalista/pane";
 			import { Background, BLEND_MODES } from "../dist/background.min.js";
 
 			const logo = new Background({
@@ -16,99 +19,124 @@
 				backgroundColor: "#000000",
 			});
 
-			const gui = new dat.GUI();
-			const set = key => val => logo.update({ [key]: val });
+			const pane = new Pane({
+				title    : "Mentalista Logo",
+				draggable: true,
+				resizable: true,
+				hotkeys  : true,
+				persist  : "mentalista-logo:editor",
+			});
+
+			// Pane writes edits straight onto `logo`; update() redraws (and handles
+			// backgroundColor). The shape string is applied on commit only — see below.
+			pane.on("change", (key, value) => {
+				if (key === "string") return;
+				if (key === "isAlpha" && value) logo.isGradient = true;
+				if (key === "isGradient" && !value) logo.isAlpha = false;
+				logo.update({ [key]: value });
+				if (key === "isAlpha" || key === "isGradient") pane.refresh();
+			});
+
+			let validShape = logo.string;
+			pane.on("finishChange", (key, value) => {
+				if (key !== "string" || value === validShape) return;
+				try { logo.setShape(value); validShape = value; }
+				catch (e) { alert(e.message); logo.string = validShape; }
+				pane.refresh();
+			});
 
 			// ================================================
 			// > GLOBAL
 			// ================================================
 
-			const global = gui.addFolder("global");
-			global.add(logo, "scale", 0.1, 4).step(0.1).onChange(set("scale")).listen();
-			global.addColor(logo, "backgroundColor").onChange(val => logo.background(val)).listen();
-			global.addColor(logo, "color").onChange(set("color")).listen();
-			global.addColor(logo, "alternateColor").onChange(set("alternateColor")).listen();
-			global.open();
+			const global = pane.addFolder({ title: "Global" });
+			global.addInput(logo, "scale", { range: [0.1, 4], step: 0.1, unit: "×" });
+			global.addInput(logo, "backgroundColor", { label: "background" });
+			global.addInput(logo, "color", { hint: "Points, and the end of each gradient." });
+			global.addInput(logo, "alternateColor", { label: "alternate", hint: "Start of each gradient (or the solid stroke)." });
 
 			// ================================================
 			// > GRID
 			// ================================================
 
-			const grid = gui.addFolder("grid");
-			grid.add(logo, "string").onFinishChange(val => {
-				try { logo.setShape(val); } catch (e) { alert(e.message); }
-			}).listen();
-			grid.add(logo, "pointWidth", 1, 150).step(1).onChange(set("pointWidth")).listen();
-			grid.add(logo, "isRounded").onChange(set("isRounded")).listen();
-			grid.add(logo, "isGridDisplayed").onChange(set("isGridDisplayed")).listen();
+			const grid = pane.addFolder({ title: "Grid" });
+			grid.addInput(logo, "string", { label: "shape", hint: "Rows split by “,” — “*” is a point, “.” an empty slot." });
+			grid.addInput(logo, "pointWidth", { label: "point size", range: [1, 150], step: 1, unit: "px" });
+			grid.addInput(logo, "isRounded", { label: "rounded" });
+			grid.addInput(logo, "isGridDisplayed", { label: "points" });
 
 			// ================================================
 			// > BEZIER
 			// ================================================
 
-			const bezier = gui.addFolder("bezier");
-			bezier.add(logo, "blendMode", BLEND_MODES).onChange(set("blendMode")).listen();
-			bezier.add(logo, "strokeWidth", 1, 150).step(1).onChange(set("strokeWidth")).listen();
-			bezier.add(logo, "smooth", 0, 100).step(1).onChange(set("smooth")).listen();
-			bezier.add(logo, "isTension").onChange(set("isTension")).listen();
-			bezier.add(logo, "isGradient").onChange(val => logo.update({ isGradient: val, ...(!val && { isAlpha: false }) })).listen();
-			bezier.add(logo, "isAlpha").onChange(val => logo.update({ isAlpha: val, ...(val && { isGradient: true }) })).listen();
-			bezier.add(logo, "isDebug").onChange(set("isDebug")).listen();
+			const bezier = pane.addFolder({ title: "Bezier" });
+			bezier.addInput(logo, "blendMode", { label: "blend", options: [...BLEND_MODES] });
+			bezier.addInput(logo, "strokeWidth", { label: "stroke", range: [1, 150], step: 1, unit: "px" });
+			bezier.addInput(logo, "smooth", { range: [0, 100], step: 1, unit: "%", hint: "Shortens the handles, flattening the curves." });
+			bezier.addInput(logo, "isTension", { label: "tension", hint: "Stretch handles by the distance between the points." });
+			bezier.addInput(logo, "isGradient", { label: "gradient" });
+			bezier.addInput(logo, "isAlpha", { label: "fade in", hint: "Gradient starts transparent (turns gradient on)." });
+			bezier.addInput(logo, "isDebug", { label: "debug", hint: "Show anchors and handles." });
 
 			// ================================================
 			// > ANIMATION
 			// ================================================
 
-			const animation = gui.addFolder("animation");
-			animation.add(logo, "animationSpeed", 0.5, 50).step(0.5).listen();
-			animation.add(logo, "maxDashLength", 100, 5000).step(100).listen();
-			animation.add(logo, "reset").name("replay");
+			const recordWebm = () => new Promise(resolve => {
+				const recorder = new MediaRecorder(logo.canvas.captureStream(60), { mimeType: "video/webm" });
+				const chunks = [];
+				recorder.ondataavailable = e => chunks.push(e.data);
+				recorder.onstop = () => {
+					const link = Object.assign(document.createElement("a"), {
+						href    : URL.createObjectURL(new Blob(chunks, { type: "video/webm" })),
+						download: `mentalista_${Date.now()}.webm`,
+					});
+					link.click();
+					URL.revokeObjectURL(link.href);
+					resolve();
+				};
+				logo.reset();
+				recorder.start();
+				const watch = () => logo.dash > logo.maxDashLength ? recorder.stop() : requestAnimationFrame(watch);
+				requestAnimationFrame(watch);
+			});
 
-			// Record the drawing animation as a WebM video.
-			const video = {
-				webm() {
-					const recorder = new MediaRecorder(logo.canvas.captureStream(60), { mimeType: "video/webm" });
-					const chunks = [];
-					recorder.ondataavailable = e => chunks.push(e.data);
-					recorder.onstop = () => {
-						const link = Object.assign(document.createElement("a"), {
-							href    : URL.createObjectURL(new Blob(chunks, { type: "video/webm" })),
-							download: `mentalista_${Date.now()}.webm`,
-						});
-						link.click();
-						URL.revokeObjectURL(link.href);
-					};
-					logo.reset();
-					recorder.start();
-					const watch = () => logo.dash > logo.maxDashLength ? recorder.stop() : requestAnimationFrame(watch);
-					requestAnimationFrame(watch);
-				},
-			};
-			animation.add(video, "webm").name("record webm");
+			const animation = pane.addFolder({ title: "Animation" });
+			animation.addInput(logo, "animationSpeed", { label: "speed", range: [0.5, 50], step: 0.5 });
+			animation.addInput(logo, "maxDashLength", { label: "length", range: [100, 5000], step: 100 });
+			const animationActions = { replay: () => logo.reset(), record: recordWebm };
+			animation.addInput(animationActions, "replay");
+			animation.addInput(animationActions, "record", { hint: "Replay the drawing and save it as a WebM video." });
 
 			// ================================================
 			// > DATA & EXPORT
 			// ================================================
 
-			const data = gui.addFolder("data");
-			data.add({ random: () => { logo.coordinates = logo.randomData(); logo.reset(); } }, "random").name("random connections");
-			data.add(logo, "randomize").name("randomize everything");
-			data.add({ share: () => navigator.clipboard.writeText(logo.toURL()).then(() => alert("Link copied")) }, "share").name("copy share link");
-			data.add({ load: () => {
-				const input = Object.assign(document.createElement("input"), { type: "file", accept: "application/json" });
-				input.onchange = async () => logo.load(JSON.parse(await input.files[0].text()));
-				input.click();
-			} }, "load").name("load json…");
-			data.open();
+			const data = pane.addFolder({ title: "Data" });
+			const dataActions = {
+				random   : () => { logo.coordinates = logo.randomData(); logo.reset(); },
+				randomize: () => { logo.randomize(); pane.refresh(); },
+				share    : () => navigator.clipboard.writeText(logo.toURL()).then(() => alert("Link copied")),
+				load     : () => {
+					const input = Object.assign(document.createElement("input"), { type: "file", accept: "application/json" });
+					input.onchange = async () => { logo.load(JSON.parse(await input.files[0].text())); validShape = logo.string; pane.refresh(); };
+					input.click();
+				},
+			};
+			data.addInput(dataActions, "random", { label: "shuffle", hint: "New random connections, same style." });
+			data.addInput(dataActions, "randomize", { hint: "Random colours, sizes and connections." });
+			data.addInput(dataActions, "share", { hint: "Copy a link that restores this exact logo." });
+			data.addInput(dataActions, "load", { hint: "Restore a logo exported as JSON." });
 
-			const exports = gui.addFolder("export");
-			for (const type of ["svg", "png", "json"])
-				exports.add({ [type]: () => logo.download(type) }, type);
-			exports.open();
+			const exports = pane.addFolder({ title: "Export" });
+			const exportActions = Object.fromEntries(["svg", "png", "json"].map(type => [type, () => logo.download(type)]));
+			for (const type in exportActions) exports.addInput(exportActions, type, { label: type.toUpperCase() });
 
 			window.logo = logo; // handy from the console
+			window.pane = pane;
 
 		</script>
+		<style>:root { --pane-width: 300px; }</style>
 	</head>
 	<body>
 		<canvas id="playground"></canvas>

@@ -75,7 +75,7 @@ It typechecks, builds, refuses a version not higher than the CDN's latest, stage
 entries (`dist/`, `dark.js`, `light.js`) with a clean `package.json`, and runs `mental-cdn publish`.
 
 ## Gallery
-![Interface](readme-assets/interface.png)
+![Interface](assets/interface.png)
 
 ## 📄 License  
   

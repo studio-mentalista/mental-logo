@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8"/>
+		<meta name="viewport" content="width=device-width, initial-scale=1"/>
+		<title>Mentalista Logo Editor</title>
+		<script type="module">
+
+			import * as dat from "https://cdn.jsdelivr.net/npm/dat.gui@0.7.9/+esm";
+			import { Background, BLEND_MODES } from "../dist/background.min.js";
+
+			const logo = new Background({
+				canvas         : document.getElementById("playground"),
+				color          : "#323232",
+				alternateColor : "#121212",
+				backgroundColor: "#000000",
+			});
+
+			const gui = new dat.GUI();
+			const set = key => val => logo.update({ [key]: val });
+
+			// ================================================
+			// > GLOBAL
+			// ================================================
+
+			const global = gui.addFolder("global");
+			global.add(logo, "scale", 0.1, 4).step(0.1).onChange(set("scale")).listen();
+			global.addColor(logo, "backgroundColor").onChange(val => logo.background(val)).listen();
+			global.addColor(logo, "color").onChange(set("color")).listen();
+			global.addColor(logo, "alternateColor").onChange(set("alternateColor")).listen();
+			global.open();
+
+			// ================================================
+			// > GRID
+			// ================================================
+
+			const grid = gui.addFolder("grid");
+			grid.add(logo, "string").onFinishChange(val => {
+				try { logo.setShape(val); } catch (e) { alert(e.message); }
+			}).listen();
+			grid.add(logo, "pointWidth", 1, 150).step(1).onChange(set("pointWidth")).listen();
+			grid.add(logo, "isRounded").onChange(set("isRounded")).listen();
+			grid.add(logo, "isGridDisplayed").onChange(set("isGridDisplayed")).listen();
+
+			// ================================================
+			// > BEZIER
+			// ================================================
+
+			const bezier = gui.addFolder("bezier");
+			bezier.add(logo, "blendMode", BLEND_MODES).onChange(set("blendMode")).listen();
+			bezier.add(logo, "strokeWidth", 1, 150).step(1).onChange(set("strokeWidth")).listen();
+			bezier.add(logo, "smooth", 0, 100).step(1).onChange(set("smooth")).listen();
+			bezier.add(logo, "isTension").onChange(set("isTension")).listen();
+			bezier.add(logo, "isGradient").onChange(val => logo.update({ isGradient: val, ...(!val && { isAlpha: false }) })).listen();
+			bezier.add(logo, "isAlpha").onChange(val => logo.update({ isAlpha: val, ...(val && { isGradient: true }) })).listen();
+			bezier.add(logo, "isDebug").onChange(set("isDebug")).listen();
+
+			// ================================================
+			// > ANIMATION
+			// ================================================
+
+			const animation = gui.addFolder("animation");
+			animation.add(logo, "animationSpeed", 0.5, 50).step(0.5).listen();
+			animation.add(logo, "maxDashLength", 100, 5000).step(100).listen();
+			animation.add(logo, "reset").name("replay");
+
+			// Record the drawing animation as a WebM video.
+			const video = {
+				webm() {
+					const recorder = new MediaRecorder(logo.canvas.captureStream(60), { mimeType: "video/webm" });
+					const chunks = [];
+					recorder.ondataavailable = e => chunks.push(e.data);
+					recorder.onstop = () => {
+						const link = Object.assign(document.createElement("a"), {
+							href    : URL.createObjectURL(new Blob(chunks, { type: "video/webm" })),
+							download: `mentalista_${Date.now()}.webm`,
+						});
+						link.click();
+						URL.revokeObjectURL(link.href);
+					};
+					logo.reset();
+					recorder.start();
+					const watch = () => logo.dash > logo.maxDashLength ? recorder.stop() : requestAnimationFrame(watch);
+					requestAnimationFrame(watch);
+				},
+			};
+			animation.add(video, "webm").name("record webm");
+
+			// ================================================
+			// > DATA & EXPORT
+			// ================================================
+
+			const data = gui.addFolder("data");
+			data.add({ random: () => { logo.coordinates = logo.randomData(); logo.reset(); } }, "random").name("random connections");
+			data.add(logo, "randomize").name("randomize everything");
+			data.add({ share: () => navigator.clipboard.writeText(logo.toURL()).then(() => alert("Link copied")) }, "share").name("copy share link");
+			data.add({ load: () => {
+				const input = Object.assign(document.createElement("input"), { type: "file", accept: "application/json" });
+				input.onchange = async () => logo.load(JSON.parse(await input.files[0].text()));
+				input.click();
+			} }, "load").name("load json…");
+			data.open();
+
+			const exports = gui.addFolder("export");
+			for (const type of ["svg", "png", "json"])
+				exports.add({ [type]: () => logo.download(type) }, type);
+			exports.open();
+
+			window.logo = logo; // handy from the console
+
+		</script>
+	</head>
+	<body>
+		<canvas id="playground"></canvas>
+	</body>
+</html>

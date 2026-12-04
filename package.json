@@ -15,7 +15,8 @@
   "files": [
     "dist",
     "dark.js",
-    "light.js"
+    "light.js",
+    "LICENSE"
   ],
   "sideEffects": [
     "./dark.js",
@@ -27,13 +28,15 @@
     "typecheck": "tsc --noEmit",
     "watch": "node scripts/build.mjs --watch",
     "prepublish:cdn": "npm run typecheck && npm run build",
-    "publish:cdn": "node scripts/publish.mjs"
+    "publish:cdn": "node scripts/publish.mjs",
+    "screenshot": "npm run build && node scripts/screenshot.mjs"
   },
   "author": "Bastien Didier aka Gille de Bast, Mentalista <bastien@mentalista.com> (https://mentalista.com/)",
   "license": "UNLICENSED",
   "private": true,
   "devDependencies": {
     "esbuild": "^0.25.0",
+    "playwright": "^1.65.2",
     "typescript": "^5.7.3"
   },
   "repository": {

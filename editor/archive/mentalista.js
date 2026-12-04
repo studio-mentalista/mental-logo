@@ -8,7 +8,9 @@
  * ----------------------------------------------------------------------------------------------------
  */
 
-class Mentalista{
+import paper from "./libs/paper_0.12.17_esm.min.js";
+
+export class Mentalista{
 
 	constructor({canvas, rawData} = {canvas: 'canvas', rawData: null}){
 
@@ -18,10 +20,10 @@ class Mentalista{
 		} else {
 			this.rawData = rawData ?? null;	
 		}
-		
+
 		this.canvas = canvas ?? 'canvas';
 
-		paper.install(window);
+		//paper.install(window);
 
 		this.shapeString = '.***.,*****,*****,.***.';
 		this.shape = this.shapeMaker(this.shapeString);
@@ -154,7 +156,7 @@ class Mentalista{
 
 	resize(){
 		this.margin.left = this.innerLeft();
-		this.margin.top = this.innerTop();
+		this.margin.top  = this.innerTop();
 		this.update();
 	}
 
@@ -395,7 +397,7 @@ class Mentalista{
 			style.innerHTML = '@import url("https://assets.mentalista.fr/font/?family=mentalista-grotesque");';
 
 		let svg = paper.project.exportSVG();
-		svg.children[0].appendChild(style); //defs
+		    svg.children[0].appendChild(style); //defs
 
 		//return paper.project.exportSVG({ asString: true });
 		return svg;
@@ -487,7 +489,7 @@ class Mentalista{
 		let shape = [];
 		if(/^[,*.]+$/i.test(string)){
 			string.split(',').forEach((line, row) => {
-				shape[row] = [];
+				shape[row] = new Array();
 				[...line].forEach((cell, col) => {
 					if(cell == '*'){
 						shape[row].push(row+','+col);
